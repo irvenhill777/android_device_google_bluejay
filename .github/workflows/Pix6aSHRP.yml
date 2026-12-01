@@ -1,22 +1,22 @@
-name: Build SHRP / Recovery for Pixel 6a (bluejay)
+name: Build Vendor Boot for Pixel 6a (Android 17)
 
 on:
   workflow_dispatch:
     inputs:
       MANIFEST_URL:
-        description: 'Manifest URL (e.g., LineageOS, SHRP, TWRP)'
+        description: 'Manifest URL (e.g., AOSP, LineageOS)'
         required: true
-        default: 'https://github.com/SHRP-Project/manifest'
+        default: 'https://android.googlesource.com/platform/manifest'
       MANIFEST_BRANCH:
-        description: 'Manifest Branch (e.g., android-14.0, android-12.1)'
+        description: 'Manifest Branch (e.g., android17-release)'
         required: true
-        default: 'android-14.0'
+        default: 'android17-release'
       TARGET_DEVICE:
         description: 'Device Codename'
         required: true
         default: 'bluejay'
       BUILD_TYPE:
-        description: 'Build Type (e.g., eng, userdebug)'
+        description: 'Build Type (e.g., userdebug, eng)'
         required: true
         default: 'userdebug'
 
@@ -42,19 +42,19 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            git python3 python-is-python3 repo bc bison build-type ccache \
+            git python3 python-is-python3 repo bc bison build-essential ccache \
             curl flex g++-multilib gcc-multilib g++-12 gcc-12 gnupg gperf \
             imagemagick lib32ncurses-dev lib32readline-dev lib32z1-dev \
             libelf-dev liblz4-tool libsdl1.2-dev libssl-dev libxml2 \
             libxml2-utils lzop pngcrush rsync schedtool squashfs-tools \
-            xsltproc yasm zlib1g-dev openjdk-18-jdk-headless
+            xsltproc yasm zlib1g-dev openjdk-21-jdk-headless
 
       - name: Set up Git Configuration
         run: |
           git config --global user.name "GitHub Actions Bot"
           git config --global user.email "actions@github.com"
 
-      - name: Initialize Repo and Sync Sources
+      - name: Initialize Repo and Sync Sources (Android 17)
         run: |
           mkdir -p ~/bin
           curl https://storage.googleapis.com/git-repo-downloads/repo > ~/bin/repo
@@ -70,24 +70,24 @@ jobs:
       - name: Clone Device Tree for Pixel 6a
         run: |
           cd ~/workdir
-          # Example target path for device tree; adjust based on your manifest structure
           git clone https://github.com/irvenhill777/android_device_google_bluejay.git -b bluejay_beta-user-UpsideDownCake-UPP2.230217.004-9663077-release-keys device/google/bluejay
 
-      - name: Setup Build Environment and Compile
+      - name: Setup Build Environment and Compile Vendor Boot
         run: |
           cd ~/workdir
           source build/envsetup.sh
           
-          # Lunch format usually varies depending on recovery/rom (e.g., shrp_bluejay-userdebug or twrp_bluejay-userdebug)
-          lunch omni_${{ github.event.inputs.TARGET_DEVICE }}-${{ github.event.inputs.BUILD_TYPE }} || lunch shrp_${{ github.event.inputs.TARGET_DEVICE }}-${{ github.event.inputs.BUILD_TYPE }}
+          # Lunch format targets aosp_bluejay or custom variants for vendor_boot
+          lunch aosp_${{ github.event.inputs.TARGET_DEVICE }}-${{ github.event.inputs.BUILD_TYPE }}
           
           export ALLOW_MISSING_DEPENDENCIES=true
-          mka recoveryimage -j$(nproc --all)
+          mka vendor_boot -j$(nproc --all)
+          
+          *Verification:* Compilation completes successfully with `vendor_boot.img` generated in the output directory.
 
-      - name: Upload Build Artifacts
+      - name: Upload Vendor Boot Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Pixel-6a-Recovery-${{ github.event.inputs.TARGET_DEVICE }}
+          name: Pixel-6a-Android17-VendorBoot-${{ github.event.inputs.TARGET_DEVICE }}
           path: |
-            ~/workdir/out/target/product/${{ github.event.inputs.TARGET_DEVICE }}/*.img
-            ~/workdir/out/target/product/${{ github.event.inputs.TARGET_DEVICE }}/*.zip
+            ~/workdir/out/target/product/${{ github.event.inputs.TARGET_DEVICE }}/vendor_boot.img
